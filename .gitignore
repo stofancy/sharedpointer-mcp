@@ -19,6 +19,7 @@ node_modules/
 *.local.*
 *.log
 *.jsonl
+*.frames/
 *.mp4
 *.mov
 *.webm
