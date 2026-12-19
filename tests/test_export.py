@@ -13,6 +13,16 @@ from sharedpointer.paint import video_mcp as server
 
 
 class ExportTests(unittest.TestCase):
+    def test_paint_titles_are_owned_by_the_example(self):
+        from sharedpointer.paint.captions import STYLES, appearance
+
+        colors = set()
+        for agent in list(STYLES)[:12]:
+            name, tint, _ = appearance(agent, colors)
+            self.assertNotEqual(name, agent)
+            self.assertNotIn(tint, colors)
+            colors.add(tint)
+
     def test_mcp_video_transport(self):
         requests = [
             dict(jsonrpc="2.0", id=1, method="initialize", params={}),

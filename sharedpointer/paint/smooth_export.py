@@ -7,8 +7,9 @@ import subprocess
 from PIL import Image
 
 from sharedpointer.channel import read
-from sharedpointer.cursors import STYLES, sprite, style
+from sharedpointer.cursors import sprite
 from sharedpointer.media import local, need, run
+from sharedpointer.paint.captions import STYLES, appearance
 from sharedpointer.paint.media_export import HERE, captures
 
 
@@ -85,12 +86,10 @@ def smooth(ff, base, parts, box, actors, wh, output, size, duration, fps, tmp, a
     for actor in sorted(
         actors, key=lambda k: list(STYLES).index(k) if k in STYLES else len(STYLES)
     ):
-        label, tint = style(actor, colors, paint=True)
+        label, tint, (left, above) = appearance(actor, colors)
         cfg["styles"][actor] = [label, tint, actor]
         colors.add(tint)
         options = []
-        left = actor in ("profile", "rear", "nozzle", "elevations")
-        above = actor in ("radome", "canopy", "inlet", "wheels", "fin", "nozzle", "details")
         for i, (on_left, t) in enumerate(
             [(left, above), (not left, above), (left, not above), (not left, not above)]
         ):

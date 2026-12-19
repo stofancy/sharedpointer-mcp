@@ -7,9 +7,9 @@ from collections import Counter, defaultdict
 from pathlib import Path
 
 from benchmarks.workload import submissions, workload_id
-from sharedpointer.cursors import STYLES
 from sharedpointer.paint.atlas import scheduler
 from sharedpointer.paint.atlas.spec import COLORS, H, W
+from sharedpointer.paint.captions import STYLES
 
 
 def individual(strokes):

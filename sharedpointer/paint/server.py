@@ -9,8 +9,8 @@ from collections import Counter, deque
 from contextlib import ExitStack
 
 from sharedpointer.guards import require
-from sharedpointer.live import rendering
 from sharedpointer.paint.batching import batches
+from sharedpointer.paint.captions import live_pointers
 from sharedpointer.paint.desktop import idle_start, newdoc
 from sharedpointer.paint.geometry import ZONES, validate
 from sharedpointer.paint.ink import Pen
@@ -199,7 +199,7 @@ def serve(name, recover=False, continuation=None, live=False):
             if not resumed:
                 rec.begin()
             if live:
-                pen.live = overlays.enter_context(rendering(pen.t, True, paint=True, root=root))
+                pen.live = overlays.enter_context(live_pointers(pen.t, root=root))
             event("opened", hwnd=pen.t["hwnd"], pid=pen.t["pid"], canvas=pen.box)
             channel.atomic(root / "online", dict(roles=roles))
             deadline = now() + 420

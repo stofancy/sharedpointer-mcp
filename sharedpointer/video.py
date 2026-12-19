@@ -64,7 +64,7 @@ def render(path, tape, size, frames, hold):
     starts, paths = tracks(commands, frames - hold)
     colors = {}
     for role in paths:
-        colors[role] = style(role, colors.values(), paint=False)[1]
+        colors[role] = style(role, colors.values())[1]
 
     @lru_cache(maxsize=48)
     def pointer(role, left, above):

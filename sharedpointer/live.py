@@ -10,14 +10,12 @@ import threading
 from bisect import bisect_right
 from contextlib import nullcontext
 
-from PIL import ImageChops
-
 from sharedpointer import foreground as ft
 from sharedpointer.channel import ROLE, atomic
 from sharedpointer.cursors import sprite, style
 from sharedpointer.guards import require
 from sharedpointer.pointer_window import Window, flush, messages
-from sharedpointer.winio import Capture, Gesture, Ptr, _live_capture, foreground, guard, now, u
+from sharedpointer.winio import Gesture, Ptr, _live_capture, foreground, guard, now, u
 
 
 def send_gesture(writer, pointers, role, request, start, end, hold_ms):
@@ -46,22 +44,6 @@ def matches(t):
     return all(other[k] == t[k] for k in ("pid", "hwnd", "x", "y", "width", "height", "dpi")) and (
         other["title"].lstrip("* ") == t["title"].lstrip("* ")
     )
-
-
-def clean_source(t, paint):
-    # On some compositors a client DC is black. Compare to a verified, unobscured
-    # desktop BEFORE using it. Dynamic/non-Paint windows keep screen-based reads.
-    if paint:
-        with Capture(t) as cap:
-            frame = cap.grab("display")
-            for source in ("client", "paint"):
-                try:
-                    other = cap.grab(source)
-                except RuntimeError:
-                    continue
-                if ImageChops.difference(frame, other).getbbox() is None:
-                    return source
-    return "exclude"
 
 
 class Motion:
@@ -102,17 +84,13 @@ class Motion:
 
 
 class Actor:
-    def __init__(self, t, name, tint, identity, initial, exclude):
+    def __init__(self, t, name, tint, side, initial, exclude):
         self.name, self.tint = name, tint
-        self.identity = identity
+        self.side = side
         self.t = t
         self.motion = Motion(initial)
         self.seen = -10.0
         self.shapes = {}
-        self.side = (
-            identity in ("profile", "rear", "nozzle", "elevations"),
-            identity in ("radome", "canopy", "inlet", "wheels", "fin", "nozzle", "details"),
-        )
         self.rect = None
         self.win = Window(exclude)
         self.last = None
@@ -153,10 +131,11 @@ class Actor:
 class Live:
     """Exactly one window per stable agent ID, scoped to one foreground lease."""
 
-    def __init__(self, target, *, paint=False, ready=None, root=None):
+    def __init__(self, target, *, appearance=None, source="exclude", ready=None, root=None):
         self.target = target.copy()
         self.key = (target["hwnd"], target["pid"])
-        self.paint = paint
+        self.appearance = appearance
+        self.source = source
         self.root = root
         self.initial = ready or {}
         self.wake = threading.Event()
@@ -170,7 +149,6 @@ class Live:
     def __enter__(self):
         guard(self.target)
         require(self.key not in _live_capture, "duplicate live pointer layer")
-        self.source = clean_source(self.target, self.paint)
         _live_capture[self.key] = "display" if self.source == "exclude" else self.source
         self.started = now()
         try:
@@ -213,8 +191,12 @@ class Live:
                 require(
                     ROLE.fullmatch(key) and len(actors) < 64, "invalid or excessive pointer IDs"
                 )
-                name, tint = style(key, colors, paint=self.paint)
-                actors[key] = Actor(self.target, name, tint, key, xy, self.source == "exclude")
+                if self.appearance:
+                    name, tint, side = self.appearance(key, colors)
+                else:
+                    name, tint = style(key, colors)
+                    side = (False, False)
+                actors[key] = Actor(self.target, name, tint, side, xy, self.source == "exclude")
                 colors.add(tint)
             return actors[key]
 

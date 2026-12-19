@@ -8,7 +8,6 @@ from contextlib import ExitStack
 
 from sharedpointer.channel import atomic
 from sharedpointer.guards import require
-from sharedpointer.live import rendering
 from sharedpointer.paint import layout
 from sharedpointer.paint.atlas.confirm import anchors, misses
 from sharedpointer.paint.atlas.gateway import jobdir as folder
@@ -18,6 +17,7 @@ from sharedpointer.paint.atlas.scheduler import load, rows, seal
 from sharedpointer.paint.atlas.session import attach
 from sharedpointer.paint.atlas.spec import COLORS, ZONES
 from sharedpointer.paint.atlas.witness import Witness
+from sharedpointer.paint.captions import live_pointers
 from sharedpointer.paint.desktop import read, write
 from sharedpointer.paint.journal import (
     Journal,
@@ -260,9 +260,7 @@ def execute(job, resume=None, live=False):
                 else:
                     ready.setdefault(r, paths[0][0])
             ready = {r: pen.point(x, y) for r, (x, y) in ready.items()}
-            pen.live = overlays.enter_context(
-                rendering(pen.t, True, paint=True, ready=ready, root=work)
-            )
+            pen.live = overlays.enter_context(live_pointers(pen.t, ready=ready, root=work))
             clean = pen.paper(pen.shot())
             require(rgbhash(clean) == rgbhash(expected), "overlay affected verification image")
             print("LIVE", len(ready), pen.live.source, flush=True)

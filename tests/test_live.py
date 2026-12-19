@@ -12,7 +12,7 @@ from PIL import Image
 
 from sharedpointer import channel, live, winio
 from sharedpointer.broker import Broker, Frame, RegionPolicy
-from sharedpointer.cursors import STYLES, sprite, style
+from sharedpointer.cursors import sprite, style
 
 
 class MotionTests(unittest.TestCase):
@@ -30,18 +30,19 @@ class MotionTests(unittest.TestCase):
 
     def test_color_title_and_hotspot(self):
         colors = set()
-        for agent in list(STYLES)[:12]:
+        for n in range(12):
+            agent = f"Role{n}"
             name, tint = style(agent, colors)
             self.assertNotIn(tint, colors)
             colors.add(tint)
-            self.assertNotEqual(name, agent)
+            self.assertEqual(name, agent)
             for x in [False, True]:
                 w, h, hx, hy, raw = sprite(name, tint, 192, x, not x)
                 self.assertEqual(len(raw), w * h * 4)
                 self.assertGreater(raw[(hy * w + hx) * 4 + 3], 150)
                 self.assertEqual(raw[3], 0)
         self.assertEqual(style("Reader42")[0], "Reader42")
-        self.assertEqual(style("front", paint=False)[0], "front")
+        self.assertEqual(style("front")[0], "front")
 
 
 class MockWindow:
@@ -72,7 +73,6 @@ class LifecycleTests(unittest.TestCase):
                 guard=lambda t: None,
                 flush=lambda: None,
                 messages=lambda: None,
-                clean_source=lambda t, p: "exclude",
             )
         )
         self.match = stack.enter_context(patch.object(live, "matches", return_value=True))

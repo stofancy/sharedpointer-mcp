@@ -218,7 +218,7 @@ class Sheet:
 
     def text(self, x, y, s, size, c="ink", font="msyhbd.ttc", align="left"):
         # Translate installed font contours to connected pen gestures. No text is pasted.
-        from sharedpointer.cursors import installed_font
+        from sharedpointer.paint.captions import installed_font
 
         f = installed_font(font, size)
         g = f.getmask(s, mode="1")

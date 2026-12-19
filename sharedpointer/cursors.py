@@ -6,31 +6,24 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
-# Same names and colors as the twelve-person recording. Unknown agents get
-# their stable MCP name and the next free color, never a process or request ID.
-STYLES = {
-    "planform": ("整机俯视", "#6840dd"),
-    "profile": ("左侧视图", "#006bee"),
-    "front": ("正前视图", "#068377"),
-    "rear": ("正后视图", "#c63477"),
-    "radome": ("机鼻", "#b15112"),
-    "canopy": ("双座舱盖", "#1358ba"),
-    "inlet": ("进气口", "#ad33bd"),
-    "wheels": ("前起落架", "#117246"),
-    "fin": ("垂尾", "#c43043"),
-    "nozzle": ("尾喷口", "#00788c"),
-    "mast": ("刊头", "#42506d"),
-    "legends": ("图注", "#d34c02"),
-    "plan": ("整机俯视", "#7150e9"),
-    "elevations": ("侧视 · 正视", "#0974e6"),
-    "details": ("局部特写", "#e73c61"),
-    "editor": ("主控 · 图注", "#00896c"),
-}
-COLORS = tuple(c for n, c in list(STYLES.values())[:12])
+COLORS = (
+    "#6840dd",
+    "#006bee",
+    "#068377",
+    "#c63477",
+    "#b15112",
+    "#1358ba",
+    "#ad33bd",
+    "#117246",
+    "#c43043",
+    "#00788c",
+    "#42506d",
+    "#d34c02",
+)
 
 
-def style(agent, used=(), paint=True):
-    label, wanted = STYLES.get(agent, (agent, None)) if paint else (agent, None)
+def style(agent, used=(), styles=None):
+    label, wanted = styles.get(agent, (agent, None)) if styles else (agent, None)
     if not wanted or wanted in used:
         wanted = next((c for c in COLORS if c not in used), None)
     if not wanted:
@@ -42,17 +35,6 @@ def style(agent, used=(), paint=True):
             if wanted not in used:
                 break
     return label, wanted
-
-
-@lru_cache(maxsize=32)
-def installed_font(name, size):
-    # The demonstration turns text rendered by locally installed fonts into pen strokes.
-    path = Path(os.environ.get("WINDIR", "C:/Windows")) / "Fonts" / name
-    if not path.is_file():
-        raise RuntimeError(
-            f"Full drawing requires the Windows font {name}. Use --short to test without it."
-        )
-    return ImageFont.truetype(str(path), size)
 
 
 @lru_cache(maxsize=16)
