@@ -58,7 +58,6 @@ class Pending:
     end: tuple
     began: float
     sent: float
-    detail: dict
 
 
 class RegionPolicy:
@@ -80,8 +79,16 @@ class RegionPolicy:
                     raise ValueError("regions must not overlap")
             self.rects[role] = (x, y, a, b)
 
+    def bounds(self, role):
+        x, y, a, b = self.rects[role]
+        return x + 4, y + 4, a - 4, b - 4
+
     def hint(self, frame, role):
-        return dict(allowed_pixels=self.rects[role])
+        limits = self.bounds(role)
+        return dict(
+            allowed_pixels=limits,
+            allowed_normalized=[v / (n - 1) for v, n in zip(limits, frame.im.size * 2)],
+        )
 
     def plan(self, old, cur, role, method, args):
         if method == "click" and set(args) == {"at", "token"}:
@@ -90,9 +97,9 @@ class RegionPolicy:
             start, end = (point(args[k], cur.im.size) for k in ("start", "end"))
         else:
             raise Reject("invalid action")
-        x, y, a, b = self.rects[role]
-        for px, py in (start, end):
-            if not (x + 4 <= px <= a - 4 and y + 4 <= py <= b - 4):
+        x, y, a, b = self.bounds(role)
+        for px, py in {start, end}:
+            if not (x <= px <= a and y <= py <= b):
                 raise Reject("outside assigned area")
             patch = (px - 32, py - 32, px + 33, py + 33)
             diff = ImageChops.difference(old.im.crop(patch), cur.im.crop(patch)).convert("L")
@@ -111,7 +118,7 @@ class RegionPolicy:
 
 
 class Broker:
-    """Each frame: finish previous receipts, admit requests, then one turn per ready role."""
+    """Finish receipts independently. Use a fresh shared view for each complete gesture."""
 
     def __init__(
         self,
@@ -123,19 +130,15 @@ class Broker:
         ttl=18.0,
         queue_limit=1.0,
         clock=time.perf_counter,
-        fresh_after_input=False,
-        identified_input=False,
     ):
         self.root, self.roles, self.policy = root, tuple(roles), policy
         self.perform, self.record, self.clock = perform, record, clock
         self.ttl, self.queue_limit = ttl, queue_limit
-        self.fresh_after_input = fresh_after_input
-        self.identified_input = identified_input
         self.ready = deque()
         self.busy = set()
         self.latest = {}
         self.pending = {}
-        self.finished = 0
+        self.last_sent = -math.inf
         self.start = clock()
         channel.create(root, self.roles)
 
@@ -231,12 +234,13 @@ class Broker:
         self.valid(r)
         if self.clock() - frame.ts > 0.18:
             raise Reject("input frame too old")
-        began, sent = (
-            self.perform(start, end, r.role, r.key)
-            if self.identified_input
-            else self.perform(start, end)
-        )
-        p = Pending(r, frame, start, end, began, sent, info)
+        try:
+            began, sent = self.perform(start, end, r.role, r.key)
+        except Exception as exc:
+            self.reply(r, "unknown", reason="writer interrupted, inspect before retrying")
+            raise RuntimeError("gesture interrupted") from exc
+        self.last_sent = sent
+        p = Pending(r, frame, start, end, began, sent)
         self.pending[r.role] = p
         self.log(
             "sent",
@@ -266,7 +270,6 @@ class Broker:
                 continue
             status, proof = result or ("unknown", dict(reason="no reliable visual evidence"))
             del self.pending[role]
-            self.finished += 1
             self.reply(
                 p.request,
                 status,
@@ -279,8 +282,10 @@ class Broker:
             )
 
     def tick(self, frame):
-        self.complete(frame)
         self.receive()
+        if frame.ts <= self.last_sent:
+            return
+        self.complete(frame)
         while self.ready:
             if self.clock() - frame.ts > 0.14:
                 try:
@@ -294,7 +299,7 @@ class Broker:
                 self.dispatch(r, frame)
             except Reject as e:
                 self.reply(r, "rejected", frame, reason=str(e))
-            if self.fresh_after_input and r.role in self.pending:
+            if r.role in self.pending:
                 break
 
     def close(self):

@@ -132,7 +132,6 @@ class LifecycleTests(unittest.TestCase):
             perform,
             lambda e: None,
             clock=lambda: 1.0,
-            identified_input=True,
         )
 
         def invoke(number, method, args):

@@ -46,7 +46,7 @@ class SchedulerTests(unittest.TestCase):
         self.tick()
         self.tokens[r] = self.result(r, rid)["token"]
 
-    def perform(self, a, b):
+    def perform(self, a, b, role, request):
         self.calls.append((a, b))
         self.now += 0.002
         return self.now - 0.002, self.now
@@ -87,7 +87,8 @@ class SchedulerTests(unittest.TestCase):
             self.submit("A")
         self.submit("B")
         self.submit("C")
-        self.tick()
+        for _ in range(3):
+            self.tick()
         self.assertEqual(len(self.calls), 3)
         self.assertEqual(set(self.h.pending), {"A", "B", "C"})
         self.assertEqual(len([e for e in self.events if e["event"] == "busy"]), 6)
@@ -126,6 +127,7 @@ class SchedulerTests(unittest.TestCase):
         im = self.im.copy()
         im.paste("white", (50, 75, 96, 115))
         self.tick(im=im)
+        self.tick(im=im)
         self.assertEqual(set(self.h.pending), {"B", "C"})
 
     def test_bad_scope(self):
@@ -158,7 +160,6 @@ class SchedulerTests(unittest.TestCase):
         self.assertEqual(sum(e.get("status") == "unknown" for e in self.events), 3)
 
     def test_refresh_when_one_client_changes_another_panel(self):
-        self.h.fresh_after_input = True
         self.submit("A")
         self.submit("C")
         self.tick()
@@ -176,6 +177,35 @@ class SchedulerTests(unittest.TestCase):
         self.h.tick(Frame(self.now - 0.2, self.im))
         self.assertFalse(self.calls)
         self.assertEqual(self.result("C", rid)["status"], "rejected")
+
+    def test_old_frame_does_not_authorize_second_gesture(self):
+        self.submit("A")
+        self.submit("B")
+        frame = Frame(self.now, self.im)
+        self.h.tick(frame)
+        self.h.tick(frame)
+        self.assertEqual(len(self.calls), 1)
+        self.tick()
+        self.assertEqual(len(self.calls), 2)
+
+    def test_interrupted_gesture_is_not_rejected_or_repeated(self):
+        rid = self.submit("A")
+        other = self.submit("B")
+        with patch.object(self.h, "perform", side_effect=OSError("partial write")) as writer:
+            with self.assertRaisesRegex(RuntimeError, "gesture interrupted"):
+                self.tick()
+            self.h.close()
+            writer.assert_called_once()
+        self.assertEqual(self.result("A", rid)["status"], "unknown")
+        self.assertEqual(self.result("B", other)["status"], "rejected")
+
+    def test_timeout_never_resubmits(self):
+        box = self.root / "A"
+        reply = channel.exchange(box, "click", {}, timeout=0)
+        self.assertEqual(reply["status"], "unknown")
+        self.assertTrue((box / (reply["request"] + ".cancel")).exists())
+        self.assertEqual(len(list(box.glob("*.ask"))), 1)
+        self.assertEqual(channel.exchange(box, "observe", {}, timeout=0)["status"], "unavailable")
 
     def test_close_before_receipt(self):
         rid = self.submit("B")
@@ -283,7 +313,7 @@ class Integration(unittest.TestCase):
             log = []
             gestures = []
 
-            def perform(a, b):
+            def perform(a, b, role, request):
                 gestures.append((a, b))
                 return time.perf_counter(), time.perf_counter()
 

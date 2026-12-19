@@ -7,6 +7,7 @@ import os
 import re
 import secrets
 import time
+from contextlib import suppress
 from pathlib import Path
 
 from sharedpointer.paths import DATA
@@ -78,14 +79,21 @@ def exchange(box, method, args, timeout=12, *, agent_id=None):
             raise ValueError("invalid agent ID")
         item["agent_id"] = agent_id
     atomic(box / (rid + ".ask"), item)
-    while time.perf_counter() - stamp < timeout:
+    with suppress(OSError, ValueError):
+        while time.perf_counter() - stamp < timeout:
+            if ready.exists():
+                return read(ready)
+            if stop.exists() or not box.exists():
+                break
+            time.sleep(0.008)
+        atomic(box / (rid + ".cancel"), {})
         if ready.exists():
             return read(ready)
-        if stop.exists():
-            break
-        time.sleep(0.008)
-    atomic(box / (rid + ".cancel"), {})
-    raise TimeoutError("no receipt, observe before any further action")
+    return dict(
+        status="unavailable" if method == "observe" else "unknown",
+        request=rid,
+        reason="no receipt, observe before any further action",
+    )
 
 
 def requests(box, limit=8192):

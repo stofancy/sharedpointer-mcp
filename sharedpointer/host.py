@@ -62,8 +62,6 @@ def serve(
             act,
             logger,
             ttl=15.0,
-            fresh_after_input=True,
-            identified_input=True,
         )
         try:
             channel.publish(root, regions)
