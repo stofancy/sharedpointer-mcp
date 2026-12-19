@@ -11,8 +11,6 @@ from pathlib import Path
 from sharedpointer.broker import RegionPolicy
 from sharedpointer.channel import validate_roles
 from sharedpointer.guards import require
-from sharedpointer.live import rendering, send_gesture
-from sharedpointer.winio import Capture, Lease, Writer, cursor, guard, now, unlocked_mouse
 
 
 def pixel_signature(im, points):
@@ -192,6 +190,10 @@ def inspect(path, t):
 
 def play(path, t, *, live=False):
     commands, ms = inspect(path, t)
+    # Inspecting a tape and producing an MP4 require no Windows input or capture modules.
+    from sharedpointer.live import rendering, send_gesture
+    from sharedpointer.winio import Capture, Lease, Writer, cursor, guard, now, unlocked_mouse
+
     with Lease() as lease, Capture(t) as cap, rendering(t, live) as pointers:
         w = Writer(t, lease)
         origin = cursor()

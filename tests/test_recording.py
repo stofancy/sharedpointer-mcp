@@ -82,16 +82,16 @@ class RecordingTests(unittest.TestCase):
         self.assertEqual({a["role"] for a in acts}, set(ROLES))
         with (
             patch.multiple(
-                region_tape,
+                "sharedpointer.winio",
                 Lease=DEFAULT,
                 Capture=DEFAULT,
                 Writer=DEFAULT,
                 guard=DEFAULT,
                 cursor=DEFAULT,
                 unlocked_mouse=DEFAULT,
-                rendering=DEFAULT,
             ) as m,
-            patch.object(recording.foreground, "current", return_value=TARGET),
+            patch("sharedpointer.live.rendering") as rendering,
+            patch("sharedpointer.foreground.current", return_value=TARGET),
             patch.object(region_tape.time, "sleep", side_effect=AssertionError("idle gap")),
         ):
             m["Capture"].return_value.__enter__.return_value.grab.side_effect = self.snapshots
@@ -104,7 +104,7 @@ class RecordingTests(unittest.TestCase):
             self.assertEqual(call("replay", {})["gestures"], 9)
             with self.assertRaisesRegex(RuntimeError, "not armed"):
                 call("replay", {})
-            notified = m["rendering"].return_value.__enter__.return_value.sent.call_args_list
+            notified = rendering.return_value.__enter__.return_value.sent.call_args_list
             self.assertEqual(
                 [c.args[:2] for c in notified], [(a["role"], a["request"]) for a in acts]
             )
@@ -117,7 +117,7 @@ class RecordingTests(unittest.TestCase):
         self.assertNotIn("replay", [t["name"] for t in recording.tools()])
         with self.assertRaisesRegex(RuntimeError, "not armed"):
             recording.bind(self.path)("replay", {})
-        with patch.object(recording.foreground, "current", return_value=TARGET):
+        with patch("sharedpointer.foreground.current", return_value=TARGET):
             with self.assertRaisesRegex(RuntimeError, "wrong foreground"):
                 recording.bind(self.path, (8, 22))("replay", {})
 
@@ -129,7 +129,7 @@ class RecordingTests(unittest.TestCase):
         info = recording.bind(partial, (8, 21))("inspect_recording", {})
         self.assertEqual((info["status"], info["missing_receipts"]), ("incomplete", 1))
         self.assertFalse(info["replay_enabled"])
-        with patch.object(region_tape, "Lease", side_effect=AssertionError("must not take mouse")):
+        with patch("sharedpointer.winio.Lease", side_effect=AssertionError("must not take mouse")):
             with self.assertRaisesRegex(RuntimeError, "incomplete recording"):
                 region_tape.play(partial, TARGET)
 

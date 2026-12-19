@@ -235,7 +235,7 @@ class SchedulerTests(unittest.TestCase):
         with self.assertRaises(RuntimeError):
             tape.inspect(trace, dict(target, title="Other"))
         with patch.multiple(
-            tape,
+            "sharedpointer.winio",
             Lease=unittest.mock.DEFAULT,
             Capture=unittest.mock.DEFAULT,
             Writer=unittest.mock.DEFAULT,
@@ -253,7 +253,10 @@ class SchedulerTests(unittest.TestCase):
             mock["Capture"].return_value.__enter__.return_value.grab.return_value = Image.new(
                 "RGB", self.im.size, "white"
             )
-            with patch.object(tape, "now", side_effect=[0, 3]), self.assertRaises(RuntimeError):
+            with (
+                patch("sharedpointer.winio.now", side_effect=[0, 3]),
+                self.assertRaises(RuntimeError),
+            ):
                 tape.play(trace, target)
             self.assertEqual(mock["Writer"].return_value.mouse.call_count, 2)
         trace.write_text(trace.read_text().replace('"complete":true', '"complete":false'))

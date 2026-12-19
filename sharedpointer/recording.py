@@ -4,7 +4,7 @@ import argparse
 import json
 from pathlib import Path
 
-from sharedpointer import foreground, protocol, region_tape, video
+from sharedpointer import protocol, region_tape, video
 from sharedpointer.guards import require
 
 
@@ -58,6 +58,8 @@ def bind(path, target=None, live=False):
         if name == "export_video":
             return video.export(path, **args)
         require(name == "replay" and target and not attempted, "replay is not armed")
+        from sharedpointer import foreground
+
         window = foreground.current()
         require(target == (window["pid"], window["hwnd"]), "wrong foreground target")
         attempted = True
