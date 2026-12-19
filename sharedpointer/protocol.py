@@ -1,4 +1,4 @@
-"""Small JSON-RPC transport shared by the three local MCP stdio servers."""
+"""Small JSON-RPC transport for local MCP stdio servers."""
 
 import json
 import sys
@@ -9,7 +9,7 @@ PROTOCOL = "2025-06-18"
 MAX_REQUEST = 12 * 1024 * 1024
 
 
-def respond(request, server, tools, call):
+def respond(request, server, tools, call, resource=None):
     """Ignore notifications, and keep tool failures distinct from protocol errors."""
     if not isinstance(request, dict):
         return error(None, -32600, "Invalid request")
@@ -23,13 +23,24 @@ def respond(request, server, tools, call):
     if not isinstance(params, dict):
         return error(ident, -32602, "Object parameters required")
     if method == "initialize":
+        capabilities = {"tools": {}}
+        if resource:
+            capabilities["resources"] = {}
         result = dict(
             protocolVersion=PROTOCOL,
-            capabilities={"tools": {}},
+            capabilities=capabilities,
             serverInfo=dict(name=server, version=__version__),
         )
     elif method == "ping":
         result = {}
+    elif resource and method == "resources/list":
+        result = dict(resources=[{k: v for k, v in resource.items() if k != "text"}])
+    elif resource and method == "resources/templates/list":
+        result = dict(resourceTemplates=[])
+    elif resource and method == "resources/read":
+        if params.get("uri") != resource["uri"]:
+            return error(ident, -32002, "Resource not found")
+        result = dict(contents=[{k: resource[k] for k in ("uri", "mimeType", "text")}])
     elif method == "tools/list":
         result = dict(tools=tools)
     elif method == "tools/call":
@@ -65,7 +76,7 @@ def error(ident, code, message):
     return dict(jsonrpc="2.0", id=ident, error=dict(code=code, message=message))
 
 
-def serve(server, tools, call):
+def serve(server, tools, call, resource=None):
     stream = sys.stdin.buffer
     while line := stream.readline(MAX_REQUEST + 1):
         if len(line) > MAX_REQUEST:
@@ -78,6 +89,6 @@ def serve(server, tools, call):
             except (ValueError, RecursionError):
                 reply = error(None, -32700, "Invalid JSON")
             else:
-                reply = respond(request, server, tools, call)
+                reply = respond(request, server, tools, call, resource)
         if reply is not None:
             print(json.dumps(reply, separators=(",", ":")), flush=True)

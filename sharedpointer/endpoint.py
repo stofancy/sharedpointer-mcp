@@ -1,6 +1,7 @@
 """One region per stdio endpoint. Only the foreground host sends input."""
 
 import argparse
+from pathlib import Path
 
 from sharedpointer import channel, protocol
 
@@ -47,7 +48,14 @@ def main():
     def call(tool, args):
         return channel.exchange(channel.region(role), tool, args)
 
-    protocol.serve("sharedpointer", schema(role), call)
+    guide = dict(
+        uri="sharedpointer://guides/scheduling",
+        name="Scheduling shared input",
+        description="Optional coordination patterns for independent tasks and shared controls.",
+        mimeType="text/markdown",
+        text=Path(__file__).with_name("scheduling.md").read_text(encoding="utf8"),
+    )
+    protocol.serve("sharedpointer", schema(role), call, guide)
 
 
 if __name__ == "__main__":

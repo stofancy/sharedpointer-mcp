@@ -331,7 +331,13 @@ class Integration(unittest.TestCase):
                 for r in roles:
                     c = cs[r] = Client(base, r)
                     c.send("initialize", {})
-                    self.assertIn("tools", c.read()["capabilities"])
+                    self.assertEqual(set(c.read()["capabilities"]), {"tools", "resources"})
+                    c.send("resources/list", {})
+                    (entry,) = c.read()["resources"]
+                    self.assertNotIn("text", entry)
+                    self.assertEqual(entry["uri"], "sharedpointer://guides/scheduling")
+                    c.send("resources/read", {"uri": entry["uri"]})
+                    self.assertIn("shared controls", c.read()["contents"][0]["text"])
                     c.send("tools/list", {})
                     self.assertEqual(
                         [x["name"] for x in c.read()["tools"]], ["observe", "drag", "click"]
