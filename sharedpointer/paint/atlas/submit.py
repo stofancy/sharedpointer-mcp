@@ -87,6 +87,9 @@ def submit(job, role, mode, short=False):
         receipt = json.loads(content[0]["text"])
         if res.get("isError") or receipt["agent_id"] != role:
             raise RuntimeError(receipt)
+        # A Windows venv can start python.exe through a separate launcher.
+        if process.pid not in (receipt["endpoint_pid"], receipt["endpoint_parent_pid"]):
+            raise RuntimeError("MCP endpoint is unrelated to the launched process")
         if len(content) > 1:
             (box / "observed.jpg").write_bytes(base64.b64decode(content[1]["data"]))
         with (box / "client.jsonl").open("a", encoding="utf8", buffering=1) as log:
@@ -96,7 +99,8 @@ def submit(job, role, mode, short=False):
                         tool=name,
                         agent_id=role,
                         client_pid=os.getpid(),
-                        endpoint_pid=process.pid,
+                        launcher_pid=process.pid,
+                        endpoint_pid=receipt["endpoint_pid"],
                         began_ns=began,
                         finished_ns=time.time_ns(),
                         arguments_hash=digest(args),

@@ -100,6 +100,7 @@ class Queue:
             hwnd=target["hwnd"],
             time_ns=time.time_ns(),
             endpoint_pid=os.getpid(),
+            endpoint_parent_pid=os.getppid(),
             connection=self.connection,
         )
         if method == "observe" and args == {}:

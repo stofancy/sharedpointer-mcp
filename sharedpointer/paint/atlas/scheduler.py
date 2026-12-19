@@ -16,6 +16,33 @@ def rows(path):
     return [json.loads(s) for s in path.read_text(encoding="utf8").splitlines()]
 
 
+def verify_transport(msg, tool, args, client, endpoint):
+    expected = digest(args)
+    proofs = 0
+    for entries in (client, endpoint):
+        matches = [e for e in entries if e["receipt"]["request"] == msg["request"]]
+        if not matches:
+            continue
+        require(len(matches) == 1, "duplicate MCP evidence")
+        entry = matches[0]
+        require(
+            entry["tool"] == tool
+            and entry["receipt"] == msg
+            and entry["agent_id"] == msg["agent_id"]
+            and entry["endpoint_pid"] == msg["endpoint_pid"]
+            and entry["began_ns"] <= msg["time_ns"] <= entry["finished_ns"],
+            "inconsistent MCP transport proof",
+        )
+        if "launcher_pid" in entry:
+            require(
+                entry["launcher_pid"] in (msg["endpoint_pid"], msg.get("endpoint_parent_pid")),
+                "unrelated launcher",
+            )
+        require(entry["arguments_hash"] == expected, "client request hash differs")
+        proofs += 1
+    require(proofs > 0, "missing MCP transport proof")
+
+
 def load(base, partial=False):
     initial = read(base / "initial.json")
     require(
@@ -66,22 +93,13 @@ def load(base, partial=False):
                 msg["role"] == r == msg["agent_id"] and msg["request"] not in seen, "invalid actor"
             )
             seen.add(msg["request"])
-            # Prefer the independent client proof. A direct harness call has
-            # only the stdio server record, checked against the same request.
-            proof = log if any(e["receipt"]["request"] == msg["request"] for e in log) else received
-            (entry,) = [e for e in proof if e["tool"] == name and e["receipt"] == msg]
-            require(
-                entry["agent_id"] == r
-                and entry["endpoint_pid"] == msg["endpoint_pid"]
-                and entry["began_ns"] <= msg["time_ns"] <= entry["finished_ns"],
-                "missing MCP transport proof",
-            )
+            # Check both sides when available. An external MCP client writes no client log.
             args = (
                 {}
                 if name == "observe"
                 else dict(token=msg["token"], strokes=layers[0], details=layers[1])
             )
-            require(entry["arguments_hash"] == digest(args), "client request hash differs")
+            verify_transport(msg, name, args, log, received)
         people[r] = proposal
     return people
 
