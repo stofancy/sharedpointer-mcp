@@ -24,7 +24,15 @@ def submissions(full=False):
         base.mkdir(parents=True)
         sheet = Image.new("RGB", (W, H), "white")
         sheet.save(base / "round-0.png")
-        metadata = dict(job=job, pid=0, hwnd=0, roles=list(ZONES), box=BOX, pixels=pixels(sheet))
+        metadata = dict(
+            schedule_version=scheduler.SCHEDULE_VERSION,
+            job=job,
+            pid=0,
+            hwnd=0,
+            roles=list(ZONES),
+            box=BOX,
+            pixels=pixels(sheet),
+        )
         (base / "initial.json").write_text(json.dumps(metadata), encoding="utf8")
         env = dict(os.environ, SHAREDPOINTER_HOME=str(Path(tmp).resolve()), PYTHONUTF8="1")
 

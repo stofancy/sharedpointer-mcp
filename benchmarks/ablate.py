@@ -66,7 +66,7 @@ def schedules(people):
         "default": planned,
         "serial": sorted(planned, key=lambda row: (row[1], order.index(row[0]))),
         "single_group_turn": scheduler.plan(people, turn_limit=1),
-        "brief_first_turn": scheduler.plan(people, brief_first_turn=True),
+        "previous": scheduler.plan(people, brief_first_turn=False),
         "unbatched": scheduler.plan(people, group=individual),
     }
 

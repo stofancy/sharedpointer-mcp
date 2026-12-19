@@ -8,6 +8,7 @@ from time import sleep
 from sharedpointer.guards import require
 from sharedpointer.paint import layout
 from sharedpointer.paint.atlas.gateway import jobdir as folder
+from sharedpointer.paint.atlas.scheduler import SCHEDULE_VERSION
 from sharedpointer.paint.atlas.spec import BOX, COLORS, ZONES, H, W
 from sharedpointer.paint.desktop import (
     activate_doc,
@@ -77,6 +78,7 @@ def open_document(job):
             base / "initial.json",
             dict(
                 job=job,
+                schedule_version=SCHEDULE_VERSION,
                 pid=pen.t["pid"],
                 hwnd=pen.t["hwnd"],
                 box=pen.box,

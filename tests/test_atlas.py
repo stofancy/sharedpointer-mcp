@@ -25,6 +25,21 @@ class AtlasTests(unittest.TestCase):
                 ]
                 self.assertEqual(layer, paths)
 
+    def test_every_role_starts_before_second_batch_and_old_seals_are_stable(self):
+        layer = [[ink, [[1, 2]]] for ink in ("red", "blue", "ink")]
+        jobs = {
+            key: dict(receipt=dict(request=key), layers=[layer, layer])
+            for key in ("one", "two", "three")
+        }
+        current = scheduler.recorded_plan(jobs, {"schedule_version": 2})
+        prior = scheduler.recorded_plan(jobs, {})
+        self.assertEqual(current, scheduler.plan(jobs))
+        for phase in (1, 2):
+            self.assertEqual([s[0] for s in current if s[1] == phase][:3], list(jobs))
+            self.assertEqual([s[0] for s in prior if s[1] == phase][:3], ["one"] * 3)
+        with self.assertRaises(RuntimeError):
+            scheduler.recorded_plan(jobs, {"schedule_version": 99})
+
     def test_palette_is_per_adapter(self):
         self.assertIn("steel", spec.Sheet.palette)
         self.assertNotIn("steel", geometry.Sheet.palette)

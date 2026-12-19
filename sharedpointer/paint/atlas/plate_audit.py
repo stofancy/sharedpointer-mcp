@@ -12,7 +12,7 @@ from sharedpointer.paint import layout
 from sharedpointer.paint.atlas.confirm import anchors
 from sharedpointer.paint.atlas.gateway import jobdir
 from sharedpointer.paint.atlas.repair import check_touch, flatten
-from sharedpointer.paint.atlas.scheduler import load, plan, rows, summary
+from sharedpointer.paint.atlas.scheduler import load, recorded_plan, rows, summary
 from sharedpointer.paint.atlas.spec import BOX, COLORS, ZONES, H, W
 from sharedpointer.paint.journal import rgbhash, saved, unexpected_ink
 
@@ -96,7 +96,7 @@ def check(base):
     initial = read(base / "initial.json")
     require(len(ZONES) == 12, "not a twelve contributor plate")
     people = load(base)
-    steps = plan(people)
+    steps = recorded_plan(people, initial)
     meta = summary(people, steps)
     require(meta == read(base / "sealed.json"), "sealed schedule changed")
     result = read(base / "result.json")

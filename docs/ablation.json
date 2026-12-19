@@ -1,0 +1,201 @@
+{
+  "workload": "full",
+  "sha256": "1c515313da596a62e2990c6624e05bbf1fee0ba7fa624935ffc5fdc8d3f4f8fd",
+  "clients": 12,
+  "strokes": 5021,
+  "vertices": 156752,
+  "schedule": {
+    "default": {
+      "batches": 1276,
+      "role_switches": 344,
+      "color_switches": 1122,
+      "last_first_stroke_after": [
+        32,
+        88
+      ],
+      "mean_progress_spread_pct": 27.79
+    },
+    "serial": {
+      "batches": 1276,
+      "role_switches": 23,
+      "color_switches": 1145,
+      "last_first_stroke_after": [
+        1699,
+        2486
+      ],
+      "mean_progress_spread_pct": 88.88
+    },
+    "single_group_turn": {
+      "batches": 1276,
+      "role_switches": 1219,
+      "color_switches": 1005,
+      "last_first_stroke_after": [
+        32,
+        88
+      ],
+      "mean_progress_spread_pct": 26.47
+    },
+    "previous": {
+      "batches": 1276,
+      "role_switches": 330,
+      "color_switches": 1149,
+      "last_first_stroke_after": [
+        97,
+        185
+      ],
+      "mean_progress_spread_pct": 27.7
+    },
+    "unbatched": {
+      "batches": 5021,
+      "role_switches": 1026,
+      "color_switches": 1630,
+      "last_first_stroke_after": [
+        11,
+        11
+      ],
+      "mean_progress_spread_pct": 11.68
+    }
+  },
+  "rotations": {
+    "default": {
+      "stage1": [
+        27,
+        33
+      ],
+      "stage2": [
+        72,
+        93
+      ],
+      "switches": [
+        342,
+        344
+      ],
+      "colors": [
+        1120,
+        1122
+      ],
+      "spread": [
+        27.61,
+        27.79
+      ]
+    },
+    "serial": {
+      "stage1": [
+        1528,
+        1864
+      ],
+      "stage2": [
+        2486,
+        2988
+      ],
+      "switches": [
+        23,
+        23
+      ],
+      "colors": [
+        1145,
+        1147
+      ],
+      "spread": [
+        85.63,
+        95.77
+      ]
+    },
+    "single_group_turn": {
+      "stage1": [
+        27,
+        33
+      ],
+      "stage2": [
+        72,
+        93
+      ],
+      "switches": [
+        1218,
+        1219
+      ],
+      "colors": [
+        1002,
+        1005
+      ],
+      "spread": [
+        26.3,
+        26.47
+      ]
+    },
+    "previous": {
+      "stage1": [
+        97,
+        128
+      ],
+      "stage2": [
+        176,
+        208
+      ],
+      "switches": [
+        329,
+        330
+      ],
+      "colors": [
+        1147,
+        1150
+      ],
+      "spread": [
+        27.56,
+        27.95
+      ]
+    },
+    "unbatched": {
+      "stage1": [
+        11,
+        11
+      ],
+      "stage2": [
+        11,
+        11
+      ],
+      "switches": [
+        1025,
+        1026
+      ],
+      "colors": [
+        1628,
+        1630
+      ],
+      "spread": [
+        11.68,
+        11.68
+      ]
+    }
+  },
+  "motion": {
+    "default": {
+      "changed_frames_per_second": 60,
+      "mean_movers": 11.81,
+      "multi_motion_pct": 100,
+      "p95_velocity_change_px_per_frame2": 12,
+      "p95_offset_from_raw_px": 67.03
+    },
+    "without_smoothing": {
+      "changed_frames_per_second": 60,
+      "mean_movers": 11.95,
+      "multi_motion_pct": 100,
+      "p95_velocity_change_px_per_frame2": 65.03,
+      "p95_offset_from_raw_px": 0
+    },
+    "ordered_timing": {
+      "changed_frames_per_second": 60,
+      "mean_movers": 8.79,
+      "multi_motion_pct": 100,
+      "p95_velocity_change_px_per_frame2": 7.07,
+      "p95_offset_from_raw_px": null
+    },
+    "hold_11hz": {
+      "changed_frames_per_second": 11,
+      "mean_movers": 2.2,
+      "multi_motion_pct": 18.33,
+      "p95_velocity_change_px_per_frame2": 124.06,
+      "p95_offset_from_raw_px": 158.81
+    }
+  }
+}

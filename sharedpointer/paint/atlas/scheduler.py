@@ -104,7 +104,17 @@ def load(base, partial=False):
     return people
 
 
-def plan(people, *, turn_limit=5, group=batches, brief_first_turn=False):
+SCHEDULE_VERSION = 2
+
+
+def recorded_plan(people, initial):
+    # Old notebooks do not carry a version. Existing seals must reproduce their original order.
+    version = initial.get("schedule_version", 1)
+    require(type(version) is int and version in (1, SCHEDULE_VERSION), "unknown schedule version")
+    return plan(people, brief_first_turn=version == 2)
+
+
+def plan(people, *, turn_limit=5, group=batches, brief_first_turn=True):
     """Preserve both layer order and per-role path order. Parameters enable offline comparisons."""
     if type(turn_limit) is not int or turn_limit < 1:
         raise ValueError("turn_limit must be a positive integer")
@@ -122,6 +132,7 @@ def plan(people, *, turn_limit=5, group=batches, brief_first_turn=False):
             # quantum never contains parts of different strokes.
             limit = min(1360, max(185, total / 12))
             used = 0
+            # Let every ready contributor begin before anyone gets a second batch.
             first_turn = brief_first_turn and idx == 0
             for _ in range(1 if first_turn else turn_limit):
                 c, paths = groups[idx]
@@ -163,7 +174,7 @@ def summary(people, steps):
 
 def seal(base):
     people = load(base)
-    steps = plan(people)
+    steps = recorded_plan(people, read(base / "initial.json"))
     info = summary(people, steps)
     if (base / "sealed.json").exists():
         require(read(base / "sealed.json") == info, "submitted work changed")
@@ -177,7 +188,7 @@ if __name__ == "__main__":
 
     base = jobdir(sys.argv[1])
     people = load(base, partial=True)
-    steps = plan(people)
+    steps = recorded_plan(people, read(base / "initial.json"))
     meta = summary(people, steps)
     for name, v in meta.pop("actors").items():
         print(name, v["strokes"], v["vertices"])
