@@ -250,7 +250,7 @@ module.exports = function scene(fmt = {}) {
       p = pos(a, b, u);
     return [p[0] - (b[1] - a[1]) * bend, p[1] + (b[0] - a[0]) * bend];
   }
-  function build(payload, mode, duration) {
+  function build(payload, mode, duration, { smooth = true } = {}) {
     const { palette, ops } = payload;
     const tracks = [],
       seen = new Map(),
@@ -397,11 +397,12 @@ module.exports = function scene(fmt = {}) {
         rawX[j] = point[0];
         rawY[j] = point[1];
       }
+      const radius = smooth ? 22 : 0;
       for (let j = 0; j < frames; j++) {
         let x = 0,
           y = 0,
           m = 0;
-        for (let k = -22; k <= 22; k++) {
+        for (let k = -radius; k <= radius; k++) {
           const weight = Math.exp((-k * k) / 94);
           const at = clamp(j + k, 0, frames - 1);
           m += weight;
@@ -501,5 +502,14 @@ module.exports = function scene(fmt = {}) {
     const ink = inkTimeline(model, reference, duration);
     return { ...ink, model, rate: RATE };
   }
-  return { recording, timeline, build };
+  function position(tr, t) {
+    const u = clamp(t * tr.rate, 0, tr.x.length - 1);
+    const k = Math.min(Math.floor(u), tr.x.length - 2);
+    const a = u - k;
+    return [
+      Math.round(tr.x[k] * (1 - a) + tr.x[k + 1] * a),
+      Math.round(tr.y[k] * (1 - a) + tr.y[k + 1] * a),
+    ];
+  }
+  return { recording, timeline, build, position };
 };

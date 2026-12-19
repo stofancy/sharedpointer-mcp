@@ -104,12 +104,15 @@ def load(base, partial=False):
     return people
 
 
-def plan(people):
+def plan(people, *, turn_limit=5, group=batches, brief_first_turn=False):
+    """Preserve both layer order and per-role path order. Parameters enable offline comparisons."""
+    if type(turn_limit) is not int or turn_limit < 1:
+        raise ValueError("turn_limit must be a positive integer")
     ops = []
     for stage in [1, 2]:
         todo = []
         for i, (r, item) in enumerate(people.items()):
-            groups = list(batches(item["layers"][stage - 1]))
+            groups = list(group(item["layers"][stage - 1]))
             effort = [sum(map(len, paths)) + len(paths) * 7 + 38 for _, paths in groups]
             total = sum(effort)
             heapq.heappush(todo, (0, i, 0, 0, total, r, groups, effort))
@@ -119,7 +122,8 @@ def plan(people):
             # quantum never contains parts of different strokes.
             limit = min(1360, max(185, total / 12))
             used = 0
-            for _ in range(5):
+            first_turn = brief_first_turn and idx == 0
+            for _ in range(1 if first_turn else turn_limit):
                 c, paths = groups[idx]
                 ops.append((r, stage, people[r]["receipt"]["request"], c, paths))
                 used += effort[idx]

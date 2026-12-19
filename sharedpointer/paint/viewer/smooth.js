@@ -111,11 +111,9 @@ function pointers(t) {
       ease((t - 0.02 - (i % 5) * 0.09) / 0.26) *
       (1 - ease((t - tr.leave - 0.15) / 0.5));
     if (alpha < 0.001) continue;
-    const u = t * tr.rate,
-      k = Math.floor(u),
-      a = u - k;
-    const x = X + Math.round(tr.x[k] * (1 - a) + tr.x[k + 1] * a),
-      y = Y + Math.round(tr.y[k] * (1 - a) + tr.y[k + 1] * a);
+    const [px, py] = TraceScene.position(tr, t);
+    const x = X + px,
+      y = Y + py;
     const offset = y * w + x;
     if (lastCoordinates.get(tr.key) !== offset) changed++;
     lastCoordinates.set(tr.key, offset);
