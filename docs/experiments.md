@@ -1,4 +1,17 @@
-# Scheduling and cursor ablations
+# Paint example — scheduling and cursor ablations
+
+For the general controller see [coordination, replay and export](ablation.md). The following experiment applies only to the Paint demonstration. The general broker receives individual clicks and drags.
+
+## Optional desktop demo
+
+On a Windows desktop with a supported Microsoft Paint layout, `Quick-Test.cmd` starts a short, real foreground session in a fresh Paint document. `Live-J16.cmd` uses the full illustration. Both use twelve fixed contributors through MCP. They take control of the real mouse. Keep the desktop clear and hold Esc to interrupt. Check the printed job name and use the same data root for subsequent commands.
+
+```powershell
+python -m sharedpointer.paint.atlas.repeat_plate --job JOB_NAME --verify-only
+python -m sharedpointer.paint.export_client JOB_NAME smooth --duration 46 --fps 60
+```
+
+The first command validates a saved session offline. Removing `--verify-only` starts a real replay. The second command exports a demonstration through MCP using Node.js and FFmpeg. The Paint-specific `sharedpointer-video` endpoint can list completed jobs. Generic recordings use `sharedpointer-recording`.
 
 ## Reproduce
 
