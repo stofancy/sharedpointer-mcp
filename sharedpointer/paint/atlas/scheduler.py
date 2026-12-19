@@ -1,0 +1,162 @@
+"""Check per-contributor MCP receipts, then interleave complete pencil paths without changing per-agent order."""
+
+import heapq
+import json
+
+from PIL import Image
+
+from sharedpointer.channel import read
+from sharedpointer.guards import require
+from sharedpointer.paint.atlas.gateway import digest, jobdir, local_view, pixels, save_once
+from sharedpointer.paint.atlas.spec import BOX, ZONES, H, W, validate
+from sharedpointer.paint.batching import batches
+
+
+def rows(path):
+    return [json.loads(s) for s in path.read_text(encoding="utf8").splitlines()]
+
+
+def load(base, partial=False):
+    initial = read(base / "initial.json")
+    require(
+        tuple(initial["box"]) == tuple(initial.get("layout", {}).get("box", BOX))
+        and initial["roles"] == list(ZONES),
+        "plate changed",
+    )
+    people = {}
+    seen = set()
+    for r in ZONES:
+        box = base / "transport" / r
+        if partial and not (box / "draw.json").is_file():
+            continue
+        obs = read(box / "observe.json")
+        proposal = read(box / "draw.json")
+        rec = proposal["receipt"]
+        layers = proposal["layers"]
+        require(len(layers) == 2, "two layers required")
+        require([validate(r, layer) for layer in layers] == rec["vertices"], "changed coordinates")
+        require([len(layer) for layer in layers] == rec["strokes"], "wrong count")
+        require(
+            rec["status"] == "queued"
+            and obs["status"] == "observed"
+            and rec["digest"] == digest(layers),
+            "wrong queue receipt",
+        )
+        require(
+            rec["observation"] == obs["request"]
+            and rec["token"] == obs["token"]
+            and obs["initial"] == initial["pixels"],
+            "stale observation",
+        )
+        require(
+            tuple(obs["rectangle"]) == ZONES[r] and tuple(obs["canvas"]) == (W, H),
+            "wrong client rectangle",
+        )
+        with Image.open(box / "before.png") as before:
+            require(
+                pixels(local_view(base, r)) == obs["screenshot"] == pixels(before), "wrong MCP view"
+            )
+        log = rows(box / "client.jsonl") if (box / "client.jsonl").exists() else []
+        received = rows(box / "endpoint.jsonl") if (box / "endpoint.jsonl").exists() else []
+        for msg, name in [(obs, "observe"), (rec, "draw")]:
+            require(
+                msg["hwnd"] == initial["hwnd"] and msg["pid"] == initial["pid"], "different window"
+            )
+            require(
+                msg["role"] == r == msg["agent_id"] and msg["request"] not in seen, "invalid actor"
+            )
+            seen.add(msg["request"])
+            # Prefer the independent client proof. A direct harness call has
+            # only the stdio server record, checked against the same request.
+            proof = log if any(e["receipt"]["request"] == msg["request"] for e in log) else received
+            (entry,) = [e for e in proof if e["tool"] == name and e["receipt"] == msg]
+            require(
+                entry["agent_id"] == r
+                and entry["endpoint_pid"] == msg["endpoint_pid"]
+                and entry["began_ns"] <= msg["time_ns"] <= entry["finished_ns"],
+                "missing MCP transport proof",
+            )
+            args = (
+                {}
+                if name == "observe"
+                else dict(token=msg["token"], strokes=layers[0], details=layers[1])
+            )
+            require(entry["arguments_hash"] == digest(args), "client request hash differs")
+        people[r] = proposal
+    return people
+
+
+def plan(people):
+    ops = []
+    for stage in [1, 2]:
+        todo = []
+        for i, (r, item) in enumerate(people.items()):
+            groups = list(batches(item["layers"][stage - 1]))
+            effort = [sum(map(len, paths)) + len(paths) * 7 + 38 for _, paths in groups]
+            total = sum(effort)
+            heapq.heappush(todo, (0, i, 0, 0, total, r, groups, effort))
+        while todo:
+            _, i, idx, spent, total, r, groups, effort = heapq.heappop(todo)
+            # Progress of participants is normalized by their own work. One
+            # quantum never contains parts of different strokes.
+            limit = min(1360, max(185, total / 12))
+            used = 0
+            for _ in range(5):
+                c, paths = groups[idx]
+                ops.append((r, stage, people[r]["receipt"]["request"], c, paths))
+                used += effort[idx]
+                idx += 1
+                if idx >= len(groups) or used >= limit:
+                    break
+            spent += used
+            if idx < len(groups):
+                heapq.heappush(todo, (spent / total, i, idx, spent, total, r, groups, effort))
+    return ops
+
+
+def summary(people, steps):
+    def changes(index):
+        return sum(a[index] != b[index] for a, b in zip(steps, steps[1:]))
+
+    info = {
+        r: dict(
+            request=v["receipt"]["request"],
+            digest=v["receipt"]["digest"],
+            strokes=v["receipt"]["strokes"],
+            vertices=v["receipt"]["vertices"],
+        )
+        for r, v in people.items()
+    }
+    return dict(
+        actors=info,
+        count=len(info),
+        strokes=sum(len(e[4]) for e in steps),
+        vertices=sum(len(p) for e in steps for p in e[4]),
+        batches=len(steps),
+        changes=changes(0),
+        colors=changes(3),
+        schedule=digest(steps),
+    )
+
+
+def seal(base):
+    people = load(base)
+    steps = plan(people)
+    info = summary(people, steps)
+    if (base / "sealed.json").exists():
+        require(read(base / "sealed.json") == info, "submitted work changed")
+    else:
+        save_once(base / "sealed.json", info)
+    return steps
+
+
+if __name__ == "__main__":
+    import sys
+
+    base = jobdir(sys.argv[1])
+    people = load(base, partial=True)
+    steps = plan(people)
+    meta = summary(people, steps)
+    for name, v in meta.pop("actors").items():
+        print(name, v["strokes"], v["vertices"])
+    print(meta)
