@@ -4,17 +4,15 @@ from __future__ import annotations
 
 import hashlib
 import json
-import os
 import re
 import secrets
-import shutil
-import subprocess
 import tempfile
 from pathlib import Path
 
 from PIL import Image
 
 from sharedpointer.channel import ROLE, atomic, read
+from sharedpointer.media import encode, ffmpeg, local, need, verify
 
 HERE = Path(__file__).resolve().parent
 
@@ -46,34 +44,6 @@ def tool(bound=True):
             additionalProperties=False,
         ),
     )
-
-
-def need(ok, msg):
-    if not ok:
-        raise ValueError(msg)
-
-
-def local(root, name):
-    p = (root / name).resolve()
-    need(p.is_relative_to(root.resolve()), "file is outside the recording")
-    return p
-
-
-def ffmpeg():
-    configured = os.environ.get("FFMPEG")
-    if configured:
-        if not Path(configured).is_file():
-            raise ValueError("FFMPEG must point to an existing executable.")
-        return str(Path(configured).resolve())
-    executable = shutil.which("ffmpeg")
-    if executable:
-        return executable
-    try:
-        import imageio_ffmpeg
-
-        return imageio_ffmpeg.get_ffmpeg_exe()
-    except (ImportError, RuntimeError) as exc:
-        raise ValueError("Install the video extra or set FFMPEG to the FFmpeg executable.") from exc
 
 
 def takes(base, atlas):
@@ -187,21 +157,6 @@ def captures(base, parts, r, wh):
     return short, len(frames)
 
 
-def run(cmd, *, timeout=480, **kw):
-    p = subprocess.run(
-        cmd,
-        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
-        timeout=timeout,
-        capture_output=True,
-        **kw,
-    )
-    if p.returncode:
-        raise RuntimeError(
-            (p.stderr or p.stdout)[-1450:].decode("utf8", "replace") or "encoder failed"
-        )
-    return p.stdout.decode("utf8", "replace")
-
-
 def encode_live(ff, files, wh, output, size, frames, fps, tmp):
     w, h = size
     hold = round(1.6 * fps)
@@ -246,56 +201,7 @@ def encode_live(ff, files, wh, output, size, frames, fps, tmp):
         "+faststart",
         str(output),
     ]
-    with (tmp / "encode.log").open("wb") as err:
-        proc = subprocess.Popen(
-            args,
-            stdin=subprocess.PIPE,
-            stdout=subprocess.DEVNULL,
-            stderr=err,
-            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
-        )
-        try:
-            try:
-                with proc.stdin:
-                    for f in files:
-                        proc.stdin.write(f.read_bytes())
-            except (BrokenPipeError, OSError):
-                if proc.poll() is None:
-                    proc.wait(timeout=5)
-            if proc.wait(timeout=120):
-                raise RuntimeError((tmp / "encode.log").read_text(errors="replace")[-1250:])
-        finally:
-            if proc.poll() is None:
-                proc.kill()
-                proc.wait()
-
-
-def verify(ff, output, frames):
-    status = run(
-        [
-            ff,
-            "-hide_banner",
-            "-nostats",
-            "-loglevel",
-            "error",
-            "-xerror",
-            "-progress",
-            "pipe:1",
-            "-threads",
-            "6",
-            "-i",
-            str(output),
-            "-map",
-            "0:v:0",
-            "-f",
-            "null",
-            "-",
-        ]
-    )
-    got = re.findall(r"^frame=(\d+)", status, flags=re.M)
-    need(
-        got and int(got[-1]) == frames and "progress=end" in status, "decoded frame count mismatch"
-    )
+    encode(args, (f.read_bytes() for f in files), tmp)
 
 
 def export(base, args, atlas=True):

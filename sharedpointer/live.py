@@ -17,7 +17,18 @@ from sharedpointer.channel import ROLE, atomic
 from sharedpointer.cursors import sprite, style
 from sharedpointer.guards import require
 from sharedpointer.pointer_window import Window, flush, messages
-from sharedpointer.winio import Capture, Ptr, _live_capture, foreground, guard, now, u
+from sharedpointer.winio import Capture, Gesture, Ptr, _live_capture, foreground, guard, now, u
+
+
+def send_gesture(writer, pointers, role, request, start, end, hold_ms):
+    """Live control and replay share the same writer and accepted-event notification."""
+
+    def notify(path, kind):
+        pointers.sent(role, request, [path], kind=kind)
+
+    return writer.mouse(
+        Gesture(start, end), 0 if start == end else hold_ms, notify if pointers else None
+    )
 
 
 def rendering(target, enabled, **options):

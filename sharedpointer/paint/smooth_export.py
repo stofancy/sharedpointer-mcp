@@ -8,7 +8,8 @@ from PIL import Image
 
 from sharedpointer.channel import read
 from sharedpointer.cursors import STYLES, sprite, style
-from sharedpointer.paint.media_export import HERE, captures, local, need, run
+from sharedpointer.media import local, need, run
+from sharedpointer.paint.media_export import HERE, captures
 
 
 def controls(wh, dpi, cal):

@@ -29,6 +29,7 @@ Issues = "https://github.com/stofancy/sharedpointer-mcp/issues"
 [project.scripts]
 sharedpointer-host = "sharedpointer.host:main"
 sharedpointer-mcp = "sharedpointer.endpoint:main"
+sharedpointer-recording = "sharedpointer.recording:main"
 sharedpointer-paint = "sharedpointer.paint.port:main"
 sharedpointer-demo = "sharedpointer.paint.atlas.live_plate:main"
 sharedpointer-video = "sharedpointer.paint.video_mcp:main"

@@ -12,8 +12,8 @@ from sharedpointer import channel, region_tape
 from sharedpointer import foreground as ft
 from sharedpointer.broker import Broker, Frame, RegionPolicy
 from sharedpointer.guards import require
-from sharedpointer.live import rendering
-from sharedpointer.winio import Capture, Gesture, Lease, Writer, cursor, guard, now, unlocked_mouse
+from sharedpointer.live import rendering, send_gesture
+from sharedpointer.winio import Capture, Lease, Writer, cursor, guard, now, unlocked_mouse
 
 
 def serve(
@@ -28,32 +28,29 @@ def serve(
     on_capture=None,
     record=None,
     live=False,
+    video=False,
 ):
-    """One game-independent host for explicitly assigned non-overlapping regions."""
+    """Allow concurrent clients in explicitly assigned non-overlapping regions."""
 
     def output(e):
         if e["event"] == "reply":
             print(e["role"], e["status"], e.get("reason", ""), flush=True)
 
     channel.validate_roles(regions)
-    policy = RegionPolicy(regions, (target["width"], target["height"]))
     with Lease() as lease, Capture(target) as cap, rendering(target, live) as pointers:
         guard(target)
         w = Writer(target, lease)
 
         def act(start, end, role, request):
-            def notify(path, kind):
-                pointers.sent(role, request, [path], kind=kind)
-
-            return w.mouse(
-                Gesture(start, end), 0 if start == end else duration, notify if pointers else None
-            )
+            return send_gesture(w, pointers, role, request, start, end, duration)
 
         # A click in one panel can change another one. Resample before any subsequent input.
         logger = event or output
         if record:
-            policy = region_tape.Recorder(record, regions, target, duration, logger)
+            policy = region_tape.Recorder(record, regions, target, duration, logger, video=video)
             logger = policy.record
+        else:
+            policy = RegionPolicy(regions, (target["width"], target["height"]))
         clean = False
         broker = Broker(
             root,
@@ -78,10 +75,11 @@ def serve(
                     require(math.dist(cursor(), lease.last or origin) < 12, "user pointer moved")
                 if stop is not None and stop():
                     break
-                broker.receive()
                 if not broker.pending and not broker.ready:
-                    time.sleep(0.012)
-                    continue
+                    broker.receive()
+                    if not broker.ready:
+                        time.sleep(0.012)
+                        continue
                 ts = now()
                 frame = Frame(ts, cap.grab())
                 broker.tick(frame)
@@ -93,9 +91,9 @@ def serve(
             try:
                 broker.close()
             finally:
+                channel.publish(root, [])
                 if record:
                     policy.finish(clean)
-                channel.publish(root, [])
 
 
 def main():
@@ -110,7 +108,12 @@ def main():
     parser.add_argument(
         "--live",
         action="store_true",
-        help="show colored cursors with MCP role names for dispatched gestures",
+        help="show named cursors for accepted gestures in a live or replay session",
+    )
+    parser.add_argument(
+        "--video",
+        action="store_true",
+        help="with --record, also save full-window samples for offline MP4 export",
     )
     parser.add_argument(
         "--regions", type=Path, help="normalized [left,top,right,bottom] per client"
@@ -128,8 +131,8 @@ def main():
     parser.add_argument("--delay", type=int, default=5, choices=range(0, 31), metavar="0..30")
     parser.add_argument("--hold-ms", type=int, default=20, choices=range(0, 251), metavar="0..250")
     args = parser.parse_args()
-    if args.replay and args.live:
-        parser.error("--live is for live region requests only")
+    if args.video and (not args.record or args.print_config):
+        parser.error("--video requires --record in a live session")
     if args.replay and (args.print_config or args.regions):
         parser.error("use --replay without --print-config or --regions")
     if not args.regions and not args.replay:
@@ -158,7 +161,7 @@ def main():
     t = ft.current()
     require((t["pid"], t["hwnd"]) == (args.pid, args.hwnd), "wrong foreground target")
     if args.replay:
-        region_tape.play(args.replay, t)
+        region_tape.play(args.replay, t, live=args.live)
         return
     channel.LINK.parent.mkdir(exist_ok=True, parents=True)
     with tempfile.TemporaryDirectory(dir=channel.LINK.parent, prefix="sharedpointer-") as td:
@@ -170,6 +173,7 @@ def main():
             args.hold_ms,
             record=args.record,
             live=args.live,
+            video=args.video,
         )
 
 
