@@ -19,6 +19,7 @@ classifiers = [
 dependencies = ["Pillow>=12,<14"]
 
 [project.optional-dependencies]
+video = ["imageio-ffmpeg>=0.6,<0.7"]
 dev = ["ruff==0.11.5"]
 
 [project.urls]
@@ -30,10 +31,15 @@ sharedpointer-host = "sharedpointer.host:main"
 sharedpointer-mcp = "sharedpointer.endpoint:main"
 sharedpointer-paint = "sharedpointer.paint.port:main"
 sharedpointer-demo = "sharedpointer.paint.atlas.live_plate:main"
+sharedpointer-video = "sharedpointer.paint.video_mcp:main"
+sharedpointer-export = "sharedpointer.paint.export_client:main"
 
 [tool.setuptools.packages.find]
 include = ["sharedpointer*"]
 namespaces = false
+
+[tool.setuptools.package-data]
+"sharedpointer.paint" = ["viewer/*.js"]
 
 [tool.ruff]
 target-version = "py312"

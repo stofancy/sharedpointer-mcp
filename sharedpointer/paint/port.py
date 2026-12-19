@@ -6,6 +6,7 @@ import re
 import time
 
 from sharedpointer import channel, protocol
+from sharedpointer.paint import media_export
 from sharedpointer.paint.geometry import PALETTE, ZONES, validate
 from sharedpointer.paths import PAINT as HOME
 
@@ -77,6 +78,8 @@ def main():
         tools = schema(role)
 
     def call(tool, a):
+        if tool == "export_video":
+            return media_export.export(queue.base if queue else room(job), a, atlas=bool(queue))
         if queue is not None:
             # Direct harnesses have no client-side log. Preserve a receipt on this side.
             began = time.time_ns()
@@ -97,7 +100,7 @@ def main():
             validate(role, a["strokes"])
         return channel.exchange(box, tool, a, timeout=280, agent_id=agent)
 
-    protocol.serve("sharedpointer-paint", tools, call)
+    protocol.serve("sharedpointer-paint", [*tools, media_export.tool()], call)
 
 
 if __name__ == "__main__":
