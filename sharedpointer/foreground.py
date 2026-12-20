@@ -89,7 +89,10 @@ def guard(t):
 
 
 def same(t, x, y):
-    return u.GetAncestor(u.WindowFromPoint(w.POINT(t["x"] + x, t["y"] + y)), 2) == t["hwnd"]
+    # WinUI Paint places parts of its client surface in PopupWindowSiteBridge
+    # windows. Root-owner lookup still binds those surfaces to the authorized
+    # Paint window, while the immediate root lookup rejects valid pixels.
+    return u.GetAncestor(u.WindowFromPoint(w.POINT(t["x"] + x, t["y"] + y)), 3) == t["hwnd"]
 
 
 def emit(t, entries):
