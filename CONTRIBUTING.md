@@ -6,4 +6,4 @@ Keep changes small and describe their observable effect. Use an imperative commi
 - For optional manual checks, use your own empty document. State the app, display scaling, viewport and whether the input was live or simulated.
 - Treat delivery, visible change and application success as different claims. Keep evidence for each claim.
 - Include the source, applicable license and attribution for any third-party material. Do not upload session folders, screenshots, credentials or model transcripts.
-- Contributions are made under the project's [GPL-3.0-only license](LICENSE).
+- Contributions are made under the project's [MIT + NO CLAUDE License (MITNC-1.0)](LICENSE).

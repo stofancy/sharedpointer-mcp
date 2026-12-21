@@ -35,7 +35,7 @@ upstream installer if the ignored directory is removed.
 
 Each submodule retains its upstream license and notices. Review the license in
 the submodule before redistributing a build that bundles its code or binaries.
-The host itself uses the GNU GPL v3 license in [`LICENSE`](LICENSE).
+The host itself uses the MIT + NO CLAUDE License (MITNC-1.0) in [`LICENSE`](LICENSE).
 
 Other runtime dependencies are CPython, Pillow, optional imageio-ffmpeg, and
 the Windows APIs used by the host. No Microsoft application files, fonts,
