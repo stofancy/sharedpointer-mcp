@@ -1,0 +1,17 @@
+{
+  "version": "1",
+  "problem": "Route independent logical agents through one foreground-window broker.",
+  "invariants": [
+    {"id": "one_mcp", "check": "one shared stdio MCP accepts agent_id on observe, click and drag"},
+    {"id": "one_broker", "check": "all agent mailboxes are owned by one host Broker"},
+    {"id": "optional_regions", "check": "open policy works without spatial ownership; regions policy remains available"},
+    {"id": "fresh_observation", "check": "actions require a single-use current observation token"},
+    {"id": "evidence", "check": "recording, replay and video export remain explicit capabilities"}
+  ],
+  "out_of_scope": ["background windows", "application-specific APIs", "multiple physical mouse devices"],
+  "verification": [
+    "python -m sharedpointer.contract --check",
+    "python -m benchmarks.policy_ablation",
+    "python -m unittest discover -s tests"
+  ]
+}

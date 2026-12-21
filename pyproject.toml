@@ -1,0 +1,47 @@
+[build-system]
+requires = ["setuptools>=77.0.3"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "sharedpointer-mcp"
+version = "0.9.0"
+description = "One foreground Windows app shared by multiple MCP clients"
+readme = "README.md"
+requires-python = ">=3.12"
+license = "GPL-3.0-only"
+license-files = ["LICENSE", "THIRD_PARTY.md"]
+authors = [{ name = "SharedPointer contributors" }]
+classifiers = [
+  "Development Status :: 3 - Alpha",
+  "Operating System :: Microsoft :: Windows",
+  "Programming Language :: Python :: 3.12",
+]
+dependencies = ["Pillow>=12,<14"]
+
+[project.optional-dependencies]
+video = ["imageio-ffmpeg>=0.6,<0.7"]
+dev = ["ruff==0.11.5"]
+
+[project.urls]
+Repository = "https://github.com/stofancy/sharedpointer-mcp"
+Issues = "https://github.com/stofancy/sharedpointer-mcp/issues"
+
+[project.scripts]
+sharedpointer-host = "sharedpointer.host:main"
+sharedpointer-mcp = "sharedpointer.endpoint:main"
+sharedpointer-recording = "sharedpointer.recording:main"
+sharedpointer-contract = "sharedpointer.contract:main"
+
+[tool.setuptools.packages.find]
+include = ["sharedpointer*"]
+namespaces = false
+
+[tool.setuptools.package-data]
+"sharedpointer" = ["scheduling.md", "contract.json"]
+
+[tool.ruff]
+target-version = "py312"
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F", "I"]
